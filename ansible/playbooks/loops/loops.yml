@@ -1,0 +1,22 @@
+---
+- name: Ansible Loops Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    app_directories:
+      - storage
+      - cache
+      - logs
+  tasks:
+    - name: Create Application Directories
+      ansible.builtin.file:
+        path: "/tmp/laravel/{{item}}"
+        state: directory
+        mode: "0755"
+      loop: "{{app_directories}}"
+
+    - name: Show Created Directory
+      ansible.builtin.debug:
+        msg: "Created directory: /tmp/laravel/{{item}}"
+      loop: "{{app_directories}}"

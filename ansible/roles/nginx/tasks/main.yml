@@ -1,0 +1,54 @@
+---
+- name: Update apt package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: "{{ nginx_package }}"
+    state: present
+
+- name: Create Laravel project document root
+  ansible.builtin.file:
+    path: "{{ nginx_document_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy Nginx configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ nginx_config_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Validate Nginx configuration
+    - Reload Nginx
+
+- name: Enable Laravel project Nginx site
+  ansible.builtin.file:
+    src: "{{ nginx_config_path }}"
+    dest: "{{ nginx_enabled_path }}"
+    state: link
+  notify:
+    - Validate Nginx configuration
+    - Reload Nginx
+
+- name: Disable default Nginx site
+  ansible.builtin.file:
+    path: "{{ nginx_default_enabled_path }}"
+    state: absent
+
+- name: Validate Nginx configuration before starting
+  ansible.builtin.command:
+    cmd: nginx -t
+  changed_when: false
+
+- name: Ensure Nginx is running
+  ansible.builtin.service:
+    name: "{{ nginx_service }}"
+    state: started
+    enabled: true

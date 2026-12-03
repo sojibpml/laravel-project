@@ -1,0 +1,5 @@
+---
+k8s_namespace: laravel
+php_label: "app=php"
+
+expected_php_version: "8.3.35"

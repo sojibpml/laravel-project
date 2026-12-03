@@ -1,0 +1,159 @@
+---
+- name: Get PHP Pods
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - get
+      - pods
+      - -n
+      - "{{ k8s_namespace }}"
+      - -l
+      - "{{ php_label }}"
+      - -o
+      - name
+  register: php_pods
+  changed_when: false
+
+- name: Show PHP Pods
+  ansible.builtin.debug:
+    var: php_pods.stdout_lines
+
+- name: Ensure PHP Pods Exist
+  ansible.builtin.assert:
+    that:
+      - php_pods.stdout_lines | length > 0
+    fail_msg: "No PHP Pods found!"
+    success_msg: "PHP Pods found!"
+
+- name: Check PHP Version
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - exec
+      - "{{ item | regex_replace('^pod/', '') }}"
+      - -n
+      - "{{ k8s_namespace }}"
+      - --
+      - php
+      - -v
+  loop: "{{ php_pods.stdout_lines }}"
+  register: php_versions
+  changed_when: false
+
+- name: Validate PHP Version
+  ansible.builtin.assert:
+    that:
+      - "expected_php_version in item.stdout"
+    fail_msg: "PHP Version mismatch!"
+    success_msg: "PHP Version is correct!"
+  loop: "{{ php_versions.results }}"
+
+- name: Check Laravel Application
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - exec
+      - "{{ item.item | regex_replace('^pod/', '') }}"
+      - -n
+      - "{{ k8s_namespace }}"
+      - --
+      - php
+      - artisan
+      - about
+  loop: "{{php_versions.results }}"
+  register: laravel_about
+  changed_when: false
+
+- name: Validate Laravel Application
+  ansible.builtin.assert:
+    that:
+      - item.rc == 0
+    fail_msg: "Laravel    Application Check failed!"
+    success_msg: "laravel Application is healthy!"
+  loop: "{{laravel_about.results}}"
+
+- name: Check Laravel Database Quary
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - exec
+      - "{{ item.item.item | regex_replace('^pod/', '') }}"
+      - -n
+      - "{{ k8s_namespace }}"
+      - --
+      - php
+      - artisan
+      - tinker
+      - --execute=DB::select('SELECT 1')
+  loop: "{{laravel_about.results}}"
+  register: database_query
+  changed_when: false
+
+- name: Validate Laravel Database Quary
+  ansible.builtin.assert:
+    that:
+      - item.rc == 0
+    fail_msg: "Laravel cannot execute database query!"
+    success_msg: "Laravel database query is working!"
+  loop: "{{ database_query.results }}"
+
+- name: Check Laravel Database Configuration
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - exec
+      - "{{ item.item.item | regex_replace('^pod/', '') }}"
+      - -n
+      - "{{ k8s_namespace }}"
+      - --
+      - php
+      - artisan
+      - tinker
+      - --execute=echo(config('database.connections.mysql.host').PHP_EOL); echo(config('database.connections.mysql.port').PHP_EOL);
+  loop: "{{ laravel_about.results }}"
+  register: database_config
+  changed_when: false
+
+- name: Show Laravel Database Configuration
+  ansible.builtin.debug:
+    var: database_config.results
+
+- name: Clear Larvel Configuration Cache
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - exec
+      - "{{ item.item.item | regex_replace('^pod/', '') }}"
+      - -n
+      - "{{ k8s_namespace }}"
+      - --
+      - php
+      - artisan
+      - config:clear
+  loop: "{{laravel_about.results }}"
+  register: config_clear
+  changed_when: "'Configuration cache cleared' in config_clear.stdout"
+
+- name: Show Config Clear Result
+  ansible.builtin.debug:
+    var: config_clear.results
+
+- name: Rebuild Laravel Configuration Cache
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - exec
+      - "{{ item.item.item | regex_replace('^pod/', '') }}"
+      - -n
+      - "{{k8s_namespace }}"
+      - --
+      - php
+      - artisan
+      - config:cache
+  loop: "{{laravel_about.results }}"
+  register: config_cache
+  changed_when: true
+
+- name: Show Config Cache Result
+  ansible.builtin.debug:
+    var: config_cache.results

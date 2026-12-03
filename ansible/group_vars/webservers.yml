@@ -1,0 +1,18 @@
+---
+nginx_package: nginx
+
+nginx_service: nginx
+
+nginx_port: 8081
+
+nginx_server_name: sojib.com
+
+nginx_document_root: /var/www/html
+
+nginx_config_path: /etc/nginx/sites-available/laravel-project
+
+nginx_enabled_path: /etc/nginx/sites-enabled/laravel-project
+
+nginx_default_enabled_path: /etc/nginx/sites-enabled/default
+
+nginx_worker_connections: 1024

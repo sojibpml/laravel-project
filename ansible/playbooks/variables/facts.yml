@@ -1,0 +1,16 @@
+---
+- name: Ansible Facts Lab
+  hosts: rolling_lab
+  gather_facts: true
+
+  tasks:
+    - name: Show Hostname
+      ansible.builtin.debug:
+        msg: "Hostname: {{ansible_hostname}}"
+    - name: Show Operating System
+      ansible.builtin.debug:
+        msg: "OS: {{ansible_distribution}}"
+
+    - name: Show IP Address
+      ansible.builtin.debug:
+        msg: "IP Address: {{ansible_default_ipv4.address}}"

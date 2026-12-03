@@ -1,0 +1,265 @@
+---
+- name: Laravel Application Health Check
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    namespace: laravel
+    php_label: "app=php"            # ⚠️ kubectl get pods -n laravel --show-labels দিয়ে যাচাই করুন
+    php_container: php              # container-এর নাম (logs-এ [pod/.../php] দেখা গেছে)
+    site_url: http://sojib.com
+    ok_codes: ['200', '301', '302']
+
+    # প্রতিটি PHP pod-এর ভেতরে যে diagnostic script চলবে
+    diag_script: |
+      cd /var/www
+      if [ -n "$APP_KEY" ]; then echo ENV_APP_KEY=yes; else echo ENV_APP_KEY=no; fi
+      if [ -f bootstrap/cache/config.php ]; then echo CONFIG_CACHE=yes; else echo CONFIG_CACHE=no; fi
+      echo "CONFIG_APP_KEY=$(php artisan tinker --execute="echo config('app.key') ? 'yes' : 'no';" 2>/dev/null | tail -n 1)"
+      if [ -f bootstrap/cache/config.php ]; then
+        echo "CACHE_APP_KEY=$(php -r '$c = require "/var/www/bootstrap/cache/config.php"; echo empty($c["app"]["key"]) ? "no" : "yes";')"
+      else
+        echo CACHE_APP_KEY=no
+      fi
+
+  tasks:
+    # =========================================================
+    # Kubernetes Nodes / Pods / Services / Ingress
+    # =========================================================
+
+    - name: Check Kubernetes nodes
+      ansible.builtin.command:
+        cmd: kubectl get nodes
+      register: nodes_status
+      changed_when: false
+
+    - name: Show Kubernetes nodes
+      ansible.builtin.debug:
+        var: nodes_status.stdout_lines
+
+    - name: Check Laravel pods
+      ansible.builtin.command:
+        cmd: "kubectl get pods -n {{ namespace }}"
+      register: pods_status
+      changed_when: false
+
+    - name: Show Laravel pods
+      ansible.builtin.debug:
+        var: pods_status.stdout_lines
+
+    - name: Check Laravel service
+      ansible.builtin.command:
+        cmd: "kubectl get svc -n {{ namespace }}"
+      register: service_status
+      changed_when: false
+
+    - name: Show Laravel services
+      ansible.builtin.debug:
+        var: service_status.stdout_lines
+
+    - name: Check Laravel ingress
+      ansible.builtin.command:
+        cmd: "kubectl get ingress -n {{ namespace }}"
+      register: ingress_status
+      changed_when: false
+
+    - name: Show Laravel ingress
+      ansible.builtin.debug:
+        var: ingress_status.stdout_lines
+
+    # =========================================================
+    # ⭐ NEW: Discover PHP pods dynamically (no hardcoded names)
+    # =========================================================
+
+    - name: Discover running PHP pods
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - get
+          - pods
+          - -n
+          - "{{ namespace }}"
+          - -l
+          - "{{ php_label }}"
+          - --field-selector=status.phase=Running
+          - -o
+          - "jsonpath={.items[*].metadata.name}"
+      register: php_pods_raw
+      changed_when: false
+
+    - name: Set PHP pod list
+      ansible.builtin.set_fact:
+        php_pods: "{{ php_pods_raw.stdout.split() }}"
+
+    - name: Show discovered PHP pods
+      ansible.builtin.debug:
+        msg: "PHP pods: {{ php_pods }}"
+
+    - name: Fail early if no PHP pod found
+      ansible.builtin.assert:
+        that:
+          - php_pods | length > 0
+        fail_msg: >-
+          No running PHP pod found with label '{{ php_label }}'.
+          Check labels: kubectl get pods -n {{ namespace }} --show-labels
+
+    # =========================================================
+    # Check Website
+    # =========================================================
+
+    - name: Check website
+      ansible.builtin.command:
+        cmd: 'curl -s -o /dev/null -w "%{http_code}" {{ site_url }}'
+      register: website_status
+      changed_when: false
+      failed_when: false
+
+    - name: Show website HTTP status
+      ansible.builtin.debug:
+        msg: "{{ site_url }} HTTP Status: {{ website_status.stdout }}"
+
+    # =========================================================
+    # PHP-FPM logs
+    # =========================================================
+
+    - name: Check Laravel PHP logs
+      ansible.builtin.command:
+        cmd: "kubectl logs deployment/php -n {{ namespace }} --all-pods=true --tail=100"
+      register: php_logs
+      changed_when: false
+      failed_when: false
+
+    - name: Show Laravel PHP logs
+      ansible.builtin.debug:
+        var: php_logs.stdout_lines
+
+    # =========================================================
+    # Laravel application logs (সব pod-এর জন্য loop)
+    # =========================================================
+
+    - name: Read laravel.log from each PHP pod
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - exec
+          - "{{ item }}"
+          - -n
+          - "{{ namespace }}"
+          - -c
+          - "{{ php_container }}"
+          - --
+          - sh
+          - -c
+          - 'tail -n 100 /var/www/storage/logs/laravel.log 2>&1 || echo "laravel.log not found"'
+      loop: "{{ php_pods }}"
+      register: laravel_logs
+      changed_when: false
+      failed_when: false
+
+    - name: Show laravel.log from each PHP pod
+      ansible.builtin.debug:
+        msg: "{{ item.stdout_lines | default([]) }}"
+      loop: "{{ laravel_logs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # =========================================================
+    # APP_KEY / config cache diagnostics (সব pod-এর জন্য)
+    # =========================================================
+
+    - name: Run diagnostics in each PHP pod
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - exec
+          - "{{ item }}"
+          - -n
+          - "{{ namespace }}"
+          - -c
+          - "{{ php_container }}"
+          - --
+          - sh
+          - -c
+          - "{{ diag_script }}"
+      loop: "{{ php_pods }}"
+      register: pod_diag
+      changed_when: false
+      failed_when: false
+
+    - name: Show diagnostics per pod
+      ansible.builtin.debug:
+        msg: "{{ item.stdout_lines | default([]) + (item.stderr_lines | default([])) }}"
+      loop: "{{ pod_diag.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # =========================================================
+    # Decide recovery per pod
+    # =========================================================
+
+    - name: Decide which pods need recovery
+      ansible.builtin.set_fact:
+        pods_needing_recovery: >-
+          {{
+            pod_diag.results
+            | rejectattr('stdout', 'search', 'CONFIG_CACHE=yes[\s\S]*CONFIG_APP_KEY=yes[\s\S]*CACHE_APP_KEY=yes')
+            | map(attribute='item')
+            | list
+            if website_status.stdout in ok_codes
+            else php_pods
+          }}
+
+    - name: Show recovery decision
+      ansible.builtin.debug:
+        msg: "Pods needing recovery: {{ pods_needing_recovery }}"
+
+    # =========================================================
+    # Recovery: config:clear + config:cache (শুধু দরকার হলে)
+    # =========================================================
+
+    - name: Clear and rebuild Laravel config cache
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - exec
+          - "{{ item }}"
+          - -n
+          - "{{ namespace }}"
+          - -c
+          - "{{ php_container }}"
+          - --
+          - sh
+          - -c
+          - "cd /var/www && php artisan config:clear && php artisan config:cache"
+      loop: "{{ pods_needing_recovery }}"
+      register: recovery_result
+      changed_when: true
+
+    # =========================================================
+    # Final Website Health Check
+    # =========================================================
+
+    - name: Check website after recovery
+      ansible.builtin.command:
+        cmd: 'curl -s -o /dev/null -w "%{http_code}" {{ site_url }}'
+      register: final_website_status
+      changed_when: false
+      failed_when: false
+      until: final_website_status.stdout in ok_codes
+      retries: 5
+      delay: 3
+
+    - name: Show final website HTTP status
+      ansible.builtin.debug:
+        msg: "Final {{ site_url }} HTTP Status: {{ final_website_status.stdout }}"
+
+    - name: Validate final website health
+      ansible.builtin.assert:
+        that:
+          - final_website_status.stdout in ok_codes
+        fail_msg: >-
+          Laravel recovery failed. Final HTTP status: {{ final_website_status.stdout }}.
+          laravel.log দেখুন: kubectl exec <pod> -n {{ namespace }} -- tail -n 50 /var/www/storage/logs/laravel.log
+        success_msg: >-
+          Laravel recovery successful. Final HTTP status: {{ final_website_status.stdout }}

@@ -1,0 +1,17 @@
+---
+- name: Laravel Kubernetes Deployment Check
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Get Laravel Deployments
+      ansible.builtin.command:
+        cmd: kubectl get deployments -n laravel
+      register: deployment_status
+      changed_when: false
+      failed_when: deployment_status.rc !=0
+
+    - name: Show Deployment Status
+      ansible.builtin.debug:
+        msg: "{{deployment_status.stdout}}"

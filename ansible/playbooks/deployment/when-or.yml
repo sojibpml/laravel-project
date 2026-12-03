@@ -1,0 +1,14 @@
+---
+- name: Ansible OR Condition Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    app_env: development
+    db_name: laravel
+
+  tasks:
+    - name: Check Production Or Laravel Database
+      ansible.builtin.debug:
+        msg: "Application Deployment Allowed"
+      when: app_env == "production" or db_name == "laravel"

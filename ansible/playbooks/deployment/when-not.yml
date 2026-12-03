@@ -1,0 +1,13 @@
+---
+- name: Ansible NOT Condition Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    app_env: production
+
+  tasks:
+    - name: Check Application Is Not Production
+      ansible.builtin.debug:
+        msg: "Application is not running in production"
+      when: not (app_env == "production")

@@ -1,0 +1,49 @@
+---
+- name: Find Laravel PHP Pods
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    # PHP POD Locking
+    - name: Get Laravel PHP Pods
+      ansible.builtin.command:
+        cmd: kubectl get pods -n laravel -l app=php -o name
+      register: php_pods
+      changed_when: false
+
+    # PHP Pod Show
+    - name: Show PHP pods
+      ansible.builtin.debug:
+        var: php_pods.stdout_lines
+
+    # php pod defarent comand
+
+    - name: Check PHP version is each Pod
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - exec
+          - "{{ item | regex_replace('^pod/', '') }}"
+          - -n
+          - laravel
+          - --
+          - php
+          - -v
+      loop: "{{php_pods.stdout_lines }}"
+      register: php_version_results
+      changed_when: false
+      failed_when: "'PHP 8.3.35' not in php_version_results.stdout"
+      ignore_errors: true
+
+    - name: Show PHP version results
+      ansible.builtin.debug:
+        var: php_version_results.results
+
+    - name: Validate PHP version in each Pod
+      ansible.builtin.assert:
+        that:
+          - "'PHP 8.3.35' in item.stdout"
+        success_msg: "PHP version is correct in {{item.item}}"
+        fail_msg: "PHP version is incorrect  in  {{item.item}}"
+      loop: "{{php_version_results.results}}"

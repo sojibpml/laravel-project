@@ -1,0 +1,18 @@
+---
+- name: Ansible NOT IN Condition Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    allowed_envs:
+      - production
+      - staging
+      - development
+
+    app_env: testing
+
+  tasks:
+    - name: Check Disallowed Environment
+      ansible.builtin.debug:
+        msg: "This Environment is Not Allowed"
+      when: app_env not in allowed_envs

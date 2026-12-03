@@ -1,0 +1,15 @@
+---
+- name: Ansible Multiple Condition Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    app_env: production
+    db_name: laravel
+  tasks:
+    - name: Check Production Database
+      ansible.builtin.debug:
+        msg: "Production Laravel Database is Ready"
+      when:
+        - app_env == "production"
+        - db_name == "laravel"

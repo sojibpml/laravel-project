@@ -1,0 +1,7 @@
+---
+- name: Create Nginx Configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /tmp/nginx.conf
+  notify:
+    - Reload Nginx

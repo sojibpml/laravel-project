@@ -1,0 +1,15 @@
+---
+- name: Ansible Wait For Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  tasks:
+    - name: Wait for MySQL Port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 3306
+        state: started
+        timeout: 30
+    - name: Show MySQL Status
+      ansible.builtin.debug:
+        msg: "MySQL Port 3306 is available"

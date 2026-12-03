@@ -1,0 +1,47 @@
+---
+- name: PHP Pod Error Handling
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Handle PHP Pod Errors
+      block:
+        - name: Check PHP version
+          ansible.builtin.command:
+            cmd: kubectl exec php-c74cdb449-hvtcg -n laravel -- php -v
+          register: php_version
+          changed_when: false
+
+        - name: Show PHP version
+          ansible.builtin.debug:
+            var: php_version.stdout_lines
+
+        - name: Validate PHP version
+          ansible.builtin.assert:
+            that:
+              - "'PHP 8.3.35' in php_version.stdout"
+            fail_msg: "PHP version is incorrect!"
+            success_msg: "PHP version is correct!"
+
+      rescue:
+        - name: Clear laravel config
+          ansible.builtin.command:
+            cmd: kubectl exec php-c74cdb449-hvtcg -n laravel -- php artisan config:clear
+
+        - name: Rebuild Laravel config cache
+          ansible.builtin.command:
+            cmd: kubectl exec php-c74cdb449-hvtcg -n laravel -- php artisan config:cache
+
+        - name: Show Error message
+          ansible.builtin.debug:
+            msg: "Laravel cache recovery completed!"
+
+      always:
+        - name: Show final message
+          ansible.builtin.debug:
+            msg: "PHP Check process complted"
+        - name: Check Laravel application status
+          ansible.builtin.command:
+            cmd: kubectl exec php-c74cdb449-hvtcg -n laravel -- php artisan about
+          changed_when: false

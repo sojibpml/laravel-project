@@ -1,0 +1,28 @@
+---
+- name: Ansible Variable Defined Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    app_name: Laravel CRM
+    db_name: laravel
+
+  tasks:
+    - name: Check App Name Exists
+      ansible.builtin.debug:
+        msg: "Application Name: {{ app_name }}"
+      when: app_name is defined
+
+    - name: Check Database Name Exists
+      ansible.builtin.debug:
+        msg: "Database Name: {{ db_name }}"
+      when: db_name is defined
+    - name: Check Missing Variable
+      ansible.builtin.debug:
+        msg: "Database Password is missing"
+      when: db_password is undefined
+
+    - name: Check Existing Variable
+      ansible.builtin.debug:
+        msg: "Database Name is available"
+      when: db_name is undefined

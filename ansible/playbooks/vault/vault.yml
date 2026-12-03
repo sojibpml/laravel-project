@@ -1,0 +1,19 @@
+---
+- name: Ansible Vault Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars_files:
+    - secrets.yml
+
+  tasks:
+    - name: Show Database Username
+      ansible.builtin.debug:
+        msg: "Database User: {{db_username}}"
+
+    - name: Check Database Password
+      ansible.builtin.debug:
+        msg: "Database password is loaded  successfully"
+    - name: Check Application key
+      ansible.builtin.debug:
+        msg: "Application key is loaded successfully"

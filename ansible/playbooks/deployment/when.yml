@@ -1,0 +1,20 @@
+---
+- name: Ansible When Condition Lab
+  hosts: rolling_lab
+  gather_facts: false
+  vars:
+    app_env: development
+  tasks:
+    - name: Show Application Environment
+      ansible.builtin.debug:
+        msg: "Current Environment: {{app_env}}"
+
+    - name: Production Deployment
+      ansible.builtin.debug:
+        msg: "Laravel Production Deployment Started"
+      when: app_env == "production"
+
+    - name: Development Deployment
+      ansible.builtin.debug:
+        msg: "Laravel Deployment Deployment Started"
+      when: app_env == "development"

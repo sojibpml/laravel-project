@@ -1,0 +1,12 @@
+replicaCount: 1
+
+nginx:
+  replicaCount: 1
+
+autoscaling:
+  enabled: false
+
+configMap:
+  data:
+    APP_ENV: local
+    APP_DEBUG: "true"

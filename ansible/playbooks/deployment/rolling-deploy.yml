@@ -1,0 +1,17 @@
+---
+- name: Laravel Rolling Deployment Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  serial: 3
+
+  tasks:
+    - name: Show Deployment Starting
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} deployment started"
+    - name: Simulate Application Update
+      ansible.builtin.debug:
+        msg: "{{inventory_hostname}} Application Updated"
+    - name: Show Deployment Completed
+      ansible.builtin.debug:
+        msg: "{{inventory_hostname}} deployment completed"

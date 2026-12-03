@@ -1,0 +1,16 @@
+---
+- name: Ansible Until Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  tasks:
+    - name: Check Application Status
+      ansible.builtin.command: echo "Application is running"
+      register: app_status
+      until: app_status.rc == 0
+      retries: 3
+      delay: 2
+
+    - name: Show Application Status
+      ansible.builtin.debug:
+        msg: "{{app_status.stdout}}"

@@ -1,0 +1,96 @@
+replicaCount: 2
+image:
+  repository: sojib123/laravel-app
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 9000
+  targetPort: 9000
+namespace: laravel
+configMap:
+  name: laravel-config
+  data:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    DB_HOST: mysql-service
+    DB_PORT: "3306"
+    DB_DATABASE: laravel
+
+    REDIS_HOST: redis-service
+    REDIS_PORT: "6379"
+
+    QUEUE_CONNECTION: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+
+secret:
+  name: laravel-secret
+
+nginx:
+  replicaCount: 2
+
+  image:
+    repository: sojib123/laravel-nginx
+    tag: latest
+    pullPolicy: IfNotPresent
+  containerPort: 80
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 80
+
+redis:
+  replicaCount: 1
+  image:
+    repository: redis
+    tag: alpine
+    pullPolicy: IfNotPresent
+  containerPort: 6379
+
+queue:
+  replicaCount: 2
+  image:
+    repository: sojib123/laravel-app
+    tag: latest
+    pullPolicy: IfNotPresent
+
+mysql:
+  replicaCount: 1
+
+  image:
+    repository: mysql
+    tag: "8.0"
+    pullPolicy: IfNotPresent
+
+  containerPort: 3306
+
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+  storage:
+    claimName: mysql-pvc
+    mountPath: /var/lib/mysql
+
+ingress:
+  enabled: true
+  className: nginx
+  host: sojib.com 
+  path: /
+  pathType: Prefix
+  service:
+    name: nginx-service
+    port: 80
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 50

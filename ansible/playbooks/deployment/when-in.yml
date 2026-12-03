@@ -1,0 +1,18 @@
+---
+- name: Ansible IN Condition Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    allowed_envs:
+      - production
+      - staging
+      - development
+
+    app_env: testing
+
+  tasks:
+    - name: Check Allowed Environment
+      ansible.builtin.debug:
+        msg: "Application Environment is Allowed"
+      when: app_env in allowed_envs

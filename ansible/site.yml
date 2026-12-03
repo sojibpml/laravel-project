@@ -1,0 +1,9 @@
+---
+- name: Laravel Kubernetes Health Automation
+  hosts: all
+  connection: local
+  gather_facts: false
+
+  roles:
+    - kubernetes_deploy
+    - php_health

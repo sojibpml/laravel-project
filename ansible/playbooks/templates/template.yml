@@ -1,0 +1,20 @@
+---
+- name: Laravel Nginx Template Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    app_name: Laravel CRM
+    app_env: production
+    app_port: 8080
+
+  tasks:
+    - name: Generate Nginx Configuration
+      ansible.builtin.template:
+        src: templates/laravel.conf.j2
+        dest: "/tmp/{{inventory_hostname}}-laravel.conf"
+        mode: "0644"
+
+    - name: Show Generated Configuration
+      ansible.builtin.debug:
+        msg: "{{inventory_hostname}} configuration created"

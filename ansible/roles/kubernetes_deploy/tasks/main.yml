@@ -1,0 +1,85 @@
+---
+- name: Apply Laravel Kubernetes Namespace
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/namespace.yaml
+  register: namespace_result
+  changed_when: "'created' in namespace_result.stdout or 'configured' in namespace_result.stdout"
+
+- name: Apply Laravel Kubernetes Secret
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/secret.yaml
+  register: secret_result
+  changed_when: "'created' in secret_result.stdout or 'configured' in secret_result.stdout"
+
+- name: Apply Laravel Kubernetes ConfigMap
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/configmap.yaml
+  register: configmap_result
+  changed_when: "'created' in configmap_result.stdout or 'configured' in configmap_result.stdout"
+
+- name: Apply Mysql
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/mysql/
+  register: mysql_result
+  changed_when: "'created' in mysql_result.stdout or 'configured' in mysql_result.stdout"
+
+- name: Apply Redis
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/redis/
+  register: redis_result
+  changed_when: "'created' in redis_result.stdout or 'configured' in redis_result.stdout"
+
+- name: Apply PHP
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/php/
+  register: php_result
+  changed_when: "'created' in php_result.stdout or 'configured' in php_result.stdout"
+
+- name: Apply Nginx
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/nginx/
+  register: nginx_result
+  changed_when: "'created' in nginx_result.stdout or 'configured' in nginx_result.stdout"
+
+- name: Apply Queue
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/queue/
+  register: queue_result
+  changed_when: "'created' in queue_result.stdout or 'configured' in queue_result.stdout"
+
+- name: Apply Ingress
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/ingress.yaml
+  register: ingress_result
+  changed_when: "'created' in ingress_result.stdout or 'configured' in ingress_result.stdout"
+
+- name: Apply HPA
+  ansible.builtin.command:
+    cmd: kubectl apply -f ../k8s/hpa.yaml
+  register: hpa_result
+  changed_when: "'created' in hpa_result.stdout or 'configured' in hpa_result.stdout"
+
+- name: Wait for PHP Deployment Rollout
+  ansible.builtin.command:
+    cmd: kubectl rollout status deployment/php -n laravel --timeout=120s
+  changed_when: false
+
+- name: Wait for Nginx Deployment Rollout
+  ansible.builtin.command:
+    cmd: kubectl rollout status deployment/nginx -n laravel --timeout=120s
+  changed_when: false
+
+- name: Wait for Queue Deployment Rollout
+  ansible.builtin.command:
+    cmd: kubectl rollout status deployment/queue -n laravel --timeout=120s
+  changed_when: false
+
+- name: Wait for Redis Deployment Rollout
+  ansible.builtin.command:
+    cmd: kubectl rollout status deployment/redis -n laravel --timeout=120s
+  changed_when: false
+
+- name: Wait for MySQL Pod
+  ansible.builtin.command:
+    cmd: kubectl wait --for=condition=Ready pod/mysql-0 -n laravel --timeout=120s
+  changed_when: false

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: php-service
+  namespace: {{.Values.namespace}}
+
+spec:
+  type: {{.Values.service.type}}
+
+  selector:
+    app: php
+
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}

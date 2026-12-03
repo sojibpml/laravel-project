@@ -1,0 +1,30 @@
+---
+- name: Laravel Deployment Error Handling Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  tasks:
+    - name: Laravel Deployment Process
+      block:
+        - name: Show Deployment Starting
+          ansible.builtin.debug:
+            msg: "{{ inventory_hostname }} deployment started"
+
+        - name: Simulate Application Deployment
+          ansible.builtin.fail:
+            msg: "Application deployment failed on {{ inventory_hostname }}"
+          when: inventory_hostname == "app1"
+
+        - name: Show Deployment Success
+          ansible.builtin.debug:
+            msg: "{{ inventory_hostname }} deployment successful"
+
+      rescue:
+        - name: Handle Deployment Error
+          ansible.builtin.debug:
+            msg: "{{ inventory_hostname }} deployment failed. Running rescue task."
+
+      always:
+        - name: Deployment Cleanup
+          ansible.builtin.debug:
+            msg: "{{ inventory_hostname }} cleanup completed"

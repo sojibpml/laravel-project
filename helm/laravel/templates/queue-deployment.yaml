@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: queue
+  namespace: {{ .Values.namespace }}
+
+spec:
+  replicas: {{ .Values.queue.replicaCount }}
+
+  selector:
+    matchLabels:
+      app: queue
+
+  template:
+    metadata:
+      labels:
+        app: queue
+
+    spec:
+      containers:
+        - name: queue
+
+          image: "{{ .Values.queue.image.repository }}:{{ .Values.queue.image.tag }}"
+
+          imagePullPolicy: {{ .Values.queue.image.pullPolicy }}
+
+          command:
+            - php
+            - artisan
+            - queue:work
+            - redis
+            - --sleep=3
+            - --tries=3
+
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.configMap.name }}
+
+            - secretRef:
+                name: {{ .Values.secret.name }}

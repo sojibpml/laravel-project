@@ -1,0 +1,19 @@
+---
+- name: Ansible Variables Lab
+  hosts: rolling_lab
+  gather_facts: false
+
+  vars:
+    app_name: Laravel CRM
+    app_env: production
+    app_port: 8080
+  tasks:
+    - name: Show Application Name
+      ansible.builtin.debug:
+        msg: "Application Name: {{app_name}}"
+    - name: Show Application Environment
+      ansible.builtin.debug:
+        msg: "Environment: {{app_env}}"
+    - name: Show Application Port
+      ansible.builtin.debug:
+        msg: "Application port: {{app_port}}"

@@ -1,0 +1,17 @@
+---
+- name: Install Nginx using Asnible
+  hosts: webservers
+  become: yes
+  tasks:
+    - name: Update Ubuntu package list
+      apt:
+        update_cache: yes
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+    - name: Start Nginx Service
+      service:
+        name: nginx
+        state: started
+        enabled: yes

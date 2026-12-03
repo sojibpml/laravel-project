@@ -1,0 +1,27 @@
+---
+- name: Laravel Kubernetes Health Check
+  hosts: webservers
+  gather_facts: false
+
+  tasks:
+    - name: Wait until all Laravel Pods are Ready
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - wait
+          - --for=condition=Ready
+          - pods
+          - --all
+          - -n
+          - laravel
+          - --timeout=60s
+      register: pod_status
+      changed_when: false
+      failed_when: pod_status.rc !=0
+
+    - name: Verify Kubernetes Pods
+      ansible.builtin.assert:
+        that:
+          - pod_status.rc == 0
+        success_msg: "All Laravel Pods are Ready!"
+        fail_msg: "Some Laravel Pods are not Ready"

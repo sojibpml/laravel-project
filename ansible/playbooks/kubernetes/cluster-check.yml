@@ -1,0 +1,25 @@
+---
+- name: Kubernetes Cluster Halth Check
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Check Kubernetes
+      ansible.builtin.command: kubectl config current-context
+      register: k8s_context
+      changed_when: false
+
+    - name: Show Kubernetes Context
+      ansible.builtin.debug:
+        msg: "Current Context: {{k8s_context.stdout}}"
+
+    - name: Check Kubernetes Nodes
+      ansible.builtin.command: kubectl get nodes -o wide
+      register: node_status
+      changed_when: false
+      failed_when: node_status.rc !=0
+
+    - name: Show Kubernetes Node Status
+      ansible.builtin.debug:
+        msg: "{{node_status.stdout}}"

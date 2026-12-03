@@ -1,0 +1,19 @@
+
+replicaCount: 3
+
+nginx:
+  replicaCount: 3
+
+queue:
+  replicaCount: 3
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 50
+
+configMap:
+  data:
+    APP_ENV: production
+    APP_DEBUG: "false"
