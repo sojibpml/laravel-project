@@ -2,8 +2,8 @@ FROM php:8.3-fpm
 
 WORKDIR /var/www
 
-# ‍ System package 
-RUN  apt-get update && apt-get install -y \
+# System packages
+RUN apt-get update && apt-get install -y \
     git \
     unzip \
     procps \
@@ -25,24 +25,25 @@ RUN  apt-get update && apt-get install -y \
     && docker-php-ext-enable redis \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
-#Composer
+
+# Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Copy composer files first
+# 1) শুধু composer ফাইল কপি করে dependency install (cache হবে)
 COPY composer.json composer.lock ./
-# Copy Laravel application
-COPY . .
-# Install production dependencies
 RUN composer install \
     --no-dev \
     --no-interaction \
     --prefer-dist \
-    --optimize-autoloader
+    --no-scripts \
+    --no-autoloader
 
+# 2) এরপর পুরো কোড কপি
+COPY . .
 
-
-# laravel cache
-
+# 3) autoloader তৈরি
+RUN composer dump-autoload --optimize --no-dev \
+    && composer run-script post-autoload-dump --no-interaction || true
 
 RUN chown -R www-data:www-data \
     /var/www/storage \
