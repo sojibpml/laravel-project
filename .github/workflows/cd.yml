@@ -37,7 +37,7 @@ jobs:
           file: ./docker/php/Dockerfile
           push: true
           tags: |
-            sojib123/laravel-nginx:latest
-            sojib123/laravel-nginx:sha-${{ github.event.workflow_run.head_sha }}
+            sojib123/laravel-app:latest
+            sojib123/laravel-app:sha-${{ github.event.workflow_run.head_sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
